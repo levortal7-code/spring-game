@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>משחק אביב נגיש - רמות</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #f0fdf4;
+            font-family: system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+        
+        /* Containers */
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            flex: 1;
+        }
+
+        #screen-menu {
+            display: flex; /* תפריט מוצג כברירת מחדל */
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+        }
+
+        #screen-game {
+            justify-content: space-between;
+        }
+
+        /* Game Elements */
+        .cards-grid {
+            display: grid;
+            gap: 1rem;
+            flex-grow: 1;
+            padding: 1rem;
+            align-content: center;
+            justify-content: center;
+            width: 100%;
+            max-height: 75vh;
+        }
+
+        .grid-1 { grid-template-columns: 1fr; }
+        .grid-2 { grid-template-columns: 1fr 1fr; }
+        .grid-3 { grid-template-columns: 1fr 1fr; } 
+        .grid-4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+
+        @media (max-width: 600px) {
+            .grid-3 { grid-template-columns: 1fr; }
+            .grid-4 { grid-template-columns: 1fr 1fr; }
+        }
+
+        .card-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 6px solid #1a2e05;
+            border-radius: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            transition: transform 0.1s;
+            overflow: hidden;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .card-item:active {
+            transform: scale(0.96);
+        }
+
+        .progress-star {
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            filter: grayscale(1);
+            transition: all 0.5s ease;
+        }
+        .progress-star.active {
+            filter: grayscale(0);
+            transform: scale(1.2);
+        }
+
+        .icon-container {
+            font-size: clamp(4rem, 15vh, 10rem);
+            line-height: 1;
+        }
+
+        .label-container {
+            font-size: clamp(1.5rem, 4vh, 3rem);
+            font-weight: 900;
+            color: #000;
+            margin-top: 0.5rem;
+        }
+
+        .hidden-ui {
+            visibility: hidden;
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation (Only visible in Game) -->
+    <div id="game-header" class="hidden-ui w-full flex justify-between items-center p-4 h-[10vh]">
+        <button onclick="showMenu()" class="bg-gray-800 text-white px-6 py-3 rounded-xl text-xl font-bold z-20">תפריט</button>
+        <div id="progress-container" class="flex gap-1">
+            <span class="progress-star">⭐</span>
+            <span class="progress-star">⭐</span>
+            <span class="progress-star">⭐</span>
+            <span class="progress-star">⭐</span>
+            <span class="progress-star">⭐</span>
+        </div>
+    </div>
+
+    <!-- Screen 1: Menu -->
+    <div id="screen-menu" class="screen">
+        <div class="flex flex-col gap-6 w-full max-w-md mx-auto">
+            <h1 class="text-5xl font-black text-center mb-4 text-green-800">משחק האביב</h1>
+            <button onclick="startLevel(1)" class="bg-pink-400 border-b-8 border-pink-700 p-8 rounded-3xl text-3xl font-bold text-white shadow-lg">1. להכיר את האביב</button>
+            <button onclick="startLevel(2)" class="bg-yellow-400 border-b-8 border-yellow-700 p-8 rounded-3xl text-3xl font-bold text-black shadow-lg">2. איפה הפריט? (2)</button>
+            <button onclick="startLevel(3)" class="bg-blue-400 border-b-8 border-blue-700 p-8 rounded-3xl text-3xl font-bold text-white shadow-lg">3. אתגר אביב (3)</button>
+        </div>
+    </div>
+
+    <!-- Screen 2: Game Area -->
+    <div id="screen-game" class="screen">
+        <h2 id="instruction" class="text-4xl md:text-5xl font-black p-4 text-center text-black" style="text-shadow: 2px 2px white;"></h2>
+        <div id="cards-container" class="cards-grid">
+            <!-- Cards will appear here -->
+        </div>
+    </div>
+
+    <!-- Screen 3: Victory Overlay -->
+    <div id="screen-victory" class="screen fixed inset-0 z-50 bg-green-50/95 flex-col items-center justify-center text-center p-6">
+        <div class="bg-white p-12 rounded-[60px] shadow-2xl border-[10px] border-green-500 max-w-lg w-full">
+            <div class="text-[120px] animate-bounce mb-4">🏆</div>
+            <h2 class="text-6xl font-black text-green-800 mb-4">כל הכבוד!</h2>
+            <p class="text-3xl mb-10 font-bold">סיימת את המשימה בהצלחה</p>
+            <button onclick="showMenu()" class="bg-orange-500 text-white p-8 rounded-full text-4xl font-bold shadow-2xl border-b-8 border-orange-800 active:border-b-0 active:translate-y-2">חזרה לתפריט</button>
+        </div>
+    </div>
+
+    <script>
+        const items = [
+            { id: 'flower', name: 'פרח', color: '#fbcfe8', icon: '🌷' },
+            { id: 'butterfly', name: 'פרפר', color: '#fef9c3', icon: '🦋' },
+            { id: 'sun', name: 'שמש', color: '#bae6fd', icon: '☀️' },
+            { id: 'tree', name: 'עץ', color: '#bbf7d0', icon: '🌳' }
+        ];
+
+        let currentLevel = 1;
+        let score = 0;
+        let currentTarget = null;
+        const MAX_SCORE = 5;
+
+        function speak(text) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'he-IL';
+            utterance.rate = 0.8;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function showMenu() {
+            // Hide everything except menu
+            document.getElementById('screen-menu').style.display = 'flex';
+            document.getElementById('screen-game').style.display = 'none';
+            document.getElementById('screen-victory').style.display = 'none';
+            document.getElementById('game-header').classList.add('hidden-ui');
+            
+            resetProgress();
+        }
+
+        function resetProgress() {
+            score = 0;
+            updateProgressUI();
+        }
+
+        function updateProgressUI() {
+            const progressContainer = document.getElementById('progress-container');
+            
+            // Show/Hide stars based on level
+            if (currentLevel === 1) {
+                progressContainer.style.visibility = 'hidden';
+            } else {
+                progressContainer.style.visibility = 'visible';
+            }
+
+            const stars = document.querySelectorAll('.progress-star');
+            stars.forEach((star, index) => {
+                if (index < score) star.classList.add('active');
+                else star.classList.remove('active');
+            });
+        }
+
+        function startLevel(level) {
+            currentLevel = level;
+            score = 0;
+            
+            // Switch screens
+            document.getElementById('screen-menu').style.display = 'none';
+            document.getElementById('screen-game').style.display = 'flex';
+            document.getElementById('screen-victory').style.display = 'none';
+            document.getElementById('game-header').classList.remove('hidden-ui');
+            
+            updateProgressUI();
+            setupRound();
+        }
+
+        function setupRound() {
+            if (currentLevel !== 1 && score >= MAX_SCORE) {
+                showVictory();
+                return;
+            }
+
+            const container = document.getElementById('cards-container');
+            const instruction = document.getElementById('instruction');
+            container.innerHTML = '';
+            
+            currentTarget = items[Math.floor(Math.random() * items.length)];
+
+            let options = [];
+
+            if (currentLevel === 1) {
+                instruction.innerText = "להכיר את האביב";
+                speak("בוא נכיר את האביב. לחץ על התמונות.");
+                options = [...items];
+                container.className = "cards-grid grid-4";
+            } else {
+                instruction.innerText = `איפה ה${currentTarget.name}?`;
+                speak(instruction.innerText);
+                
+                options = [currentTarget];
+                const others = items.filter(i => i.id !== currentTarget.id).sort(() => Math.random() - 0.5);
+                const numDistractors = currentLevel === 2 ? 1 : 2;
+                for(let i=0; i < numDistractors; i++) options.push(others[i]);
+                
+                options.sort(() => Math.random() - 0.5);
+                container.className = `cards-grid grid-${options.length}`;
+            }
+
+            options.forEach(item => createCard(item, container));
+        }
+
+        function createCard(item, container) {
+            const card = document.createElement('div');
+            card.className = "card-item";
+            card.style.backgroundColor = item.color;
+            
+            card.innerHTML = `
+                <div class="icon-container">${item.icon}</div>
+                <div class="label-container">${item.name}</div>
+            `;
+            
+            card.onclick = () => handleCardClick(item);
+            container.appendChild(card);
+        }
+
+        function handleCardClick(item) {
+            if (currentLevel === 1) {
+                speak(item.name);
+            } else {
+                if (item.id === currentTarget.id) {
+                    speak("נכון! זה " + item.name);
+                    score++;
+                    updateProgressUI();
+                    setTimeout(setupRound, 1200);
+                } else {
+                    speak("זה " + item.name + ". איפה ה" + currentTarget.name + "?");
+                }
+            }
+        }
+
+        function showVictory() {
+            speak("כל הכבוד! הצלחת חמש פעמים!");
+            document.getElementById('screen-victory').style.display = 'flex';
+        }
+
+        // Initialize display states
+        window.onload = showMenu;
+    </script>
+</body>
+</html>
